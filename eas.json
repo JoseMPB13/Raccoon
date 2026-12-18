@@ -15,9 +15,7 @@
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "tu_url_de_supabase",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "tu_anon_key",
-        "EXPO_PUBLIC_GEMINI_API_KEY": "tu_api_key_de_gemini",
-        "EXPO_PUBLIC_GROQ_API_KEY": "tu_api_key_de_groq"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "tu_anon_key"
       }
     },
     "production": {

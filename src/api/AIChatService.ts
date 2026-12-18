@@ -9,7 +9,7 @@ export const AIChatService = {
     targetWords: string[] = [],
     turnCount: number = 1,
   ): Promise<LessonResponse> => {
-    if (!hasApiKey()) throw new Error("Groq API Key missing");
+    if (!hasApiKey()) throw new Error("AI proxy not configured (Supabase credentials missing)");
 
     const isLastTurn = turnCount >= 5;
 
@@ -55,12 +55,12 @@ MANDATORY JSON (respond ONLY with this exact structure, no markdown, no extra ke
     `;
 
     const formattedMessages = [
-      { role: "system", content: systemPrompt },
+      { role: "system" as const, content: systemPrompt },
       ...messages
         .filter((m: any) => !m.text?.startsWith('[INSTRUCCI'))
         .map((m: any) => ({
-          role: m.sender === "user" ? "user" : "assistant",
-          content: m.text,
+          role: (m.sender === "user" ? "user" : "assistant") as "user" | "assistant",
+          content: String(m.text ?? ""),
         })),
     ];
 

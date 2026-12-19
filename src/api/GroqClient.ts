@@ -1,40 +1,87 @@
+import { supabase } from "./supabase";
+
+export interface GroqMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export interface GroqProxyOptions {
+  temperature?: number;
+  responseFormat?: "json_object" | "text";
+  maxTokens?: number;
+}
+
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
 /**
- * 🚨 ATENCIÓN SOBRE SEGURIDAD 🚨
- * Este cliente actualmente usa una clave de API pública desde el frontend.
- * 
- * PARA MIGRAR A SUPABASE (Recomendado):
- * 1. Crea una Edge Function en Supabase (ej. supabase/functions/groq-chat/index.ts)
- * 2. Esa función debe usar la llave de Groq que guardarás en los secrets de Supabase.
- * 3. Modifica la función 'fetchGroq' aquí para que llame a supabase.functions.invoke('groq-chat', { body: { messages, temperature } })
- * 
- * Así ocultas la llave y proteges tu facturación.
+ * Invoca la Edge Function autenticada `groq-proxy` en Supabase.
+ * La clave `GROQ_API_KEY` reside únicamente en los secrets del servidor.
  */
+export const fetchGroqText = async (
+  messages: GroqMessage[],
+  options: GroqProxyOptions = {},
+): Promise<string> => {
+  if (!hasApiKey()) {
+    throw new Error("Supabase configuration missing for AI proxy");
+  }
 
-const API_KEY = process.env.EXPO_PUBLIC_GROQ_API_KEY;
-const API_URL = "https://api.groq.com/openai/v1/chat/completions";
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
 
-export const fetchGroq = async (messages: any[], temperature: number = 0.7) => {
-  if (!API_KEY) throw new Error("Groq API Key missing");
+  if (sessionError || !session?.access_token) {
+    throw new Error("Active user session required to use AI features");
+  }
 
-  const response = await fetch(API_URL, {
-    method: "POST",
+  const { data, error } = await supabase.functions.invoke<{
+    content?: string;
+    error?: string;
+  }>("groq-proxy", {
     headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${API_KEY}`,
+      Authorization: `Bearer ${session.access_token}`,
     },
-    body: JSON.stringify({
-      model: "llama-3.1-8b-instant",
-      messages: messages,
-      temperature: temperature,
-      response_format: { type: "json_object" },
-    }),
+    body: {
+      messages,
+      temperature: options.temperature ?? 0.7,
+      responseFormat: options.responseFormat ?? "text",
+      maxTokens: options.maxTokens,
+    },
   });
 
-  const data = await response.json();
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("No content in AI response");
-  
+  if (error) {
+    throw new Error(error.message || "Error invoking groq-proxy Edge Function");
+  }
+
+  if (data?.error) {
+    throw new Error(data.error);
+  }
+
+  const content = data?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    throw new Error("No content in AI response");
+  }
+
+  return content;
+};
+
+/**
+ * Solicita una respuesta estructurada en JSON a través del proxy server-side `groq-proxy`.
+ */
+export const fetchGroq = async (
+  messages: GroqMessage[],
+  temperature: number = 0.7,
+) => {
+  const content = await fetchGroqText(messages, {
+    temperature,
+    responseFormat: "json_object",
+  });
+
   return JSON.parse(content);
 };
 
-export const hasApiKey = () => !!API_KEY;
+/**
+ * Verifica si el cliente de Supabase está configurado para invocar el proxy de IA.
+ */
+export const hasApiKey = () => Boolean(supabaseUrl && supabaseAnonKey);

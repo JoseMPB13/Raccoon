@@ -72,6 +72,7 @@ La aplicación está construida con las tecnologías más modernas y robustas de
 El backend está construido sobre **PostgreSQL** dentro de Supabase, aprovechando al máximo la lógica de base de datos para garantizar rendimiento y seguridad:
 
 - 🛡️ **Seguridad RLS (Row Level Security)**: Cada usuario solo puede leer y escribir sus propios datos. Las políticas de seguridad aseguran la privacidad total de las conversaciones y el baúl.
+- 🔐 **Proxy de IA Server-Side (`groq-proxy`)**: Todas las llamadas a Groq (chat, juegos, categorización y traducciones) pasan por una **Supabase Edge Function** que valida el JWT de la sesión del usuario y lee `GROQ_API_KEY` exclusivamente desde los secrets del servidor. Ninguna clave privada de IA se incluye en el bundle del cliente.
 - ⚙️ **Automatización vía Triggers**: Creación automática de perfiles y registros de progreso mediante disparadores de base de datos (`handle_new_user`).
 - 🧹 **Integridad Referencial**: Uso de `ON DELETE CASCADE` para garantizar que, si un usuario decide borrar su cuenta, toda su información se elimine de forma limpia y permanente.
 
@@ -93,8 +94,8 @@ Sigue estos pasos para correr el proyecto localmente:
 
 ### 1. Clonar el repositorio
 ```bash
-git clone https://github.com/JoseMPB13/MyApp04.git
-cd MyApp04
+git clone https://github.com/JoseMPB13/Raccoon.git
+cd Raccoon
 ```
 
 ### 2. Instalar dependencias
@@ -103,24 +104,26 @@ npm install
 ```
 
 ### 3. Configurar variables de entorno
-Crea un archivo `.env` en la raíz del proyecto y añade tus credenciales:
+Copia `.env.example` a `.env` en la raíz del proyecto y añade tus credenciales públicas de Supabase:
 
 ```env
 # Supabase Configuration
 EXPO_PUBLIC_SUPABASE_URL=tu_url_de_supabase
 EXPO_PUBLIC_SUPABASE_ANON_KEY=tu_anon_key
-
-# AI Engine (Groq)
-EXPO_PUBLIC_GROQ_API_KEY=tu_api_key_de_groq
-
-# Gemini (Fallback/Tools)
-EXPO_PUBLIC_GEMINI_API_KEY=tu_api_key_de_gemini
 ```
 
 > [!IMPORTANT]
-> Es vital usar el prefijo `EXPO_PUBLIC_` para que las variables sean accesibles en el bundle de la aplicación Expo.
+> **Seguridad de `GROQ_API_KEY`**: Nunca configures `GROQ_API_KEY` con el prefijo `EXPO_PUBLIC_` ni la incluyas en `.env`. Las variables `EXPO_PUBLIC_*` se empaquetan en texto plano en el bundle de la app móvil.
 
-### 4. Iniciar la aplicación
+### 4. Desplegar el proxy de Groq en Supabase Edge Functions
+Configura `GROQ_API_KEY` únicamente como secret del servidor en Supabase y despliega la función `groq-proxy`:
+
+```bash
+supabase secrets set GROQ_API_KEY=tu_api_key_de_groq
+supabase functions deploy groq-proxy
+```
+
+### 5. Iniciar la aplicación
 ```bash
 npx expo start
 ```
